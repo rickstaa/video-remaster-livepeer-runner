@@ -21,6 +21,12 @@ services:
     networks: [edge, runner]
 
   app:
+    # Both keys on purpose. `docker compose up` tries to pull the published
+    # image and falls back to building if that fails, so operators get a pull
+    # and a fresh clone still works before anything is published. `up --build`
+    # always builds locally and tags the result identically, so both paths run
+    # the same image name. Set APP_IMAGE to pin a tag or namespace.
+    image: ${APP_IMAGE:-rickstaa/runner-video-remaster:latest}
     build: .
     container_name: video_remaster_app
     # Wait for the orchestrator's healthcheck so registration doesn't race boot.

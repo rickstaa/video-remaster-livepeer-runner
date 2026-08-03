@@ -19,6 +19,22 @@ It is an ordinary aiohttp service. An orchestrator running the live runner hosts
 
 Two quality tiers. `fast` is `realesr-general-x4v3` (1.2M params); `quality` is `RealESRGAN_x2plus` (16.7M), the default. Both stay resident, so the tier is a per-request choice.
 
+## Running one (orchestrator operators)
+
+The image is published to Docker Hub, so there is nothing to build:
+
+```sh
+docker pull rickstaa/runner-video-remaster:latest
+docker compose up -d
+```
+
+`compose.yml` declares both `image` and `build`, so `up` pulls the published
+image and `up --build` builds locally under the same tag. Point `APP_IMAGE` at a
+different tag or namespace to pin a version.
+
+The image is amd64 only and needs an NVIDIA GPU with the container runtime
+installed; weights are baked in, so a cold start does not download anything.
+
 ## Quickstart, offchain and free
 
 ```sh
@@ -110,6 +126,14 @@ uv venv && uv pip install -e .
 bash scripts/fetch_weights.sh
 python tests/test_smoke.py tests/fixtures/clip.mp4
 ```
+
+`tests/test_smoke.py` needs a GPU, so it runs locally, not in CI.
+
+CI only builds and publishes the image (`.github/workflows/images.yml`): on
+pull requests it builds without logging in, and on `main` and `v*` tags it
+publishes. Publishing needs the repo secrets `CI_DOCKERHUB_USERNAME` and
+`CI_DOCKERHUB_TOKEN`, plus the variable `DOCKERHUB_NAMESPACE` to publish
+somewhere other than `rickstaa`.
 
 ## Status
 

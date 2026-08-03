@@ -1,0 +1,89 @@
+name: Build runner image
+
+# Publishes as <namespace>/runner-video-remaster so orchestrator operators can
+# pull it instead of building. Mirrors the images.yml in livepeer/runner-app-examples,
+# minus the matrix (one image here) and plus a disk-cleanup step: this image
+# carries the torch CUDA stack and baked-in model weights, which a stock runner
+# cannot hold.
+#
+# amd64 only. Livepeer GPU work is NVIDIA/amd64; there is no CUDA on arm64.
+on:
+  push:
+    branches: [main]
+    tags:
+      - "v*"
+    paths: &image_paths
+      - "video_remaster/**"
+      - "model/**"
+      - "scripts/**"
+      - "runner.py"
+      - "Dockerfile"
+      - "pyproject.toml"
+      - ".github/workflows/images.yml"
+  pull_request:
+    paths: *image_paths
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: runner-video-remaster
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      # A stock runner leaves ~14GB free. The torch cu124 wheels alone unpack to
+      # several GB before weights and layer export, so reclaim the preinstalled
+      # toolchains we do not use.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
+          df -h /
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          # Namespace defaults to the repo owner; override via repo variable
+          # DOCKERHUB_NAMESPACE (set it when forking, or to publish under an org).
+          images: ${{ vars.DOCKERHUB_NAMESPACE || 'rickstaa' }}/runner-video-remaster
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=stable,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
+          labels: |
+            org.opencontainers.image.title=runner-video-remaster
+            org.opencontainers.image.description=Frame interpolation and 4K upscaling for AI-generated video, as a Livepeer live runner app
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # Allowlist push + dispatch — any other event (PRs, incl. pull_request_target)
+      # is build-only and never touches the Docker Hub secret.
+      - name: Log in to Docker Hub
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.CI_DOCKERHUB_USERNAME }}
+          password: ${{ secrets.CI_DOCKERHUB_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: ${{ github.event_name == 'push' || github.event_name == 'workflow_dispatch' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # mode=min, not max: this image's intermediate layers are large enough
+          # that exporting all of them competes with the build for runner disk.
+          cache-from: type=gha
+          cache-to: type=gha,mode=min
