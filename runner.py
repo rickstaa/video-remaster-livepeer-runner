@@ -50,6 +50,14 @@ def _parse_args() -> argparse.Namespace:
     p.add_argument("--host", default=DEFAULT_HOST, help="Bind address (0.0.0.0 in containers).")
     p.add_argument("--port", type=int, default=DEFAULT_PORT)
     p.add_argument(
+        "--workers-per-gpu",
+        type=int,
+        default=1,
+        help="Concurrent jobs per GPU. Raises advertised capacity to "
+        "devices x this. VRAM allows several; the gain comes from covering "
+        "CPU-bound decode/encode gaps.",
+    )
+    p.add_argument(
         "--price",
         type=float,
         default=0.0,
@@ -177,7 +185,7 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     args = _parse_args()
 
-    pool = GPUPool()
+    pool = GPUPool(workers_per_gpu=args.workers_per_gpu)
     pool.load()  # fail fast if no GPU can serve
 
     async def _on_startup(app: web.Application) -> None:
