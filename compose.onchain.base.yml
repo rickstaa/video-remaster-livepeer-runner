@@ -1,0 +1,67 @@
+# On-chain payment services: remote signer + on-chain orchestrator.
+#
+# Copied from livepeer/runner-app-examples compose.onchain.yml so this repo
+# stays standalone while the payment wiring stays identical to upstream.
+# Re-copy it when upstream changes. Two intentional local deltas: -ticketEV is
+# parameterised via ${TICKET_EV}, and the image via ${LIVEPEER_IMAGE}.
+#
+# Pulled into compose.onchain.yml via `extends` and layered on the offchain base:
+#   docker compose -f compose.yml -f compose.onchain.yml up
+#
+# signer: standalone `-remoteSigner` holding the funded payer wallet, mints
+#   tickets (cannot run offchain). The SDK client pays via --signer.
+# orchestrator: the base orchestrator re-pointed on-chain.
+#
+# Keystores are host dirs (outside the repo) mounted read-only; addresses and
+# passwords come from .env. See .env.example.
+# Image entrypoint is `livepeer`, so `command:` is flags only.
+
+services:
+  signer:
+    image: ${LIVEPEER_IMAGE:-livepeer/go-livepeer:pr-4008}
+    container_name: video_remaster_signer
+    command:
+      - -remoteSigner
+      - -network=${NETWORK}
+      - -ethUrl=${ETH_RPC_URL}
+      - -ethKeystorePath=/keystore
+      - -ethAcctAddr=${SIGNER_ETH_ACCT}
+      - -ethPassword=${SIGNER_ETH_PASSWORD}
+      - -httpAddr=0.0.0.0:7936
+      - -maxPricePerUnit=${MAX_PRICE_PER_UNIT}
+      - -v=6
+      # Local demo only: skips signer caller-auth (it binds to 0.0.0.0 and signs
+      # for any caller). In production, authorize callers via -remoteSignerWebhookUrl.
+      - -remoteSignerAllowNoAuth
+    volumes:
+      - ${SIGNER_KEYSTORE_DIR}:/keystore:ro
+
+  # Re-point the base orchestrator on-chain. image/ports/container_name are
+  # inherited from compose.orchestrator.yml via the base file's `extends`.
+  orchestrator:
+    command:
+      - -orchestrator
+      - -useLiveRunners
+      - -serviceAddr=127.0.0.1:8935
+      - -httpAddr=0.0.0.0:8935
+      - -liveRunnerAddr=https://orchestrator:8935
+      - -orchSecret=abcdef
+      - -network=${NETWORK}
+      - -ethUrl=${ETH_RPC_URL}
+      - -ethKeystorePath=/keystore
+      - -ethAcctAddr=${ORCH_ETH_ACCT}
+      - -ethPassword=${ORCH_ETH_PASSWORD}
+      - -ethOrchAddr=${ORCH_ONCHAIN_ADDR}
+      # Price comes from the app's registration; -pricePerUnit only sets the
+      # unused legacy base price, but an on-chain O won't boot without it.
+      - -pricePerUnit=0
+      # LOCAL DELTA from upstream: parameterised, defaulting to upstream's 1e9.
+      # Metered per-second pricing produces a much larger fee per payment than the
+      # fixed-price examples this file was written for, and numTickets = fee/ticketEV
+      # is hard-capped at 100 (go-livepeer server/remote_signer.go:533).
+      - -ticketEV=${TICKET_EV:-1000000000}
+      - -maxFaceValue=4000000000000000
+      - -monitor=false
+      - -v=6
+    volumes:
+      - ${ORCH_KEYSTORE_DIR}:/keystore:ro

@@ -1,0 +1,80 @@
+{
+  "gpu": "NVIDIA GeForce RTX 3090",
+  "torch": "2.6.0+cu124",
+  "weights_vram_mb": {
+    "rife": 21.6318359375,
+    "both_resident": 85.44970703125
+  },
+  "tile": 512,
+  "overlap": 32,
+  "runs": [
+    {
+      "dtype": "fp16",
+      "res": "360p",
+      "model": "rife",
+      "ms_per_frame": 5.610078199970303,
+      "fps": 178.2506347247162,
+      "peak_vram_mb": 151.5498046875
+    },
+    {
+      "dtype": "fp16",
+      "res": "360p",
+      "model": "esrgan-x4",
+      "ms_per_frame": 608.5016426683675,
+      "fps": 1.6433809375022486,
+      "peak_vram_mb": 1524.03271484375,
+      "output": "2560x1440"
+    },
+    {
+      "dtype": "fp16",
+      "res": "480p",
+      "model": "rife",
+      "ms_per_frame": 6.517813300160924,
+      "fps": 153.42568955991885,
+      "peak_vram_mb": 238.7099609375
+    },
+    {
+      "dtype": "fp16",
+      "res": "480p",
+      "model": "esrgan-x4",
+      "ms_per_frame": 805.0241449988486,
+      "fps": 1.2421987665990195,
+      "peak_vram_mb": 2028.74365234375,
+      "output": "3416x1920"
+    },
+    {
+      "dtype": "fp16",
+      "res": "720p",
+      "model": "rife",
+      "ms_per_frame": 9.3622972999583,
+      "fps": 106.81139126018292,
+      "peak_vram_mb": 462.0263671875
+    },
+    {
+      "dtype": "fp16",
+      "res": "720p",
+      "model": "esrgan-x4",
+      "ms_per_frame": 2559.3831293347953,
+      "fps": 0.3907191496803795,
+      "peak_vram_mb": 2212.29638671875,
+      "output": "5120x2880"
+    },
+    {
+      "dtype": "fp16",
+      "res": "1080p",
+      "model": "rife",
+      "ms_per_frame": 17.24336659972323,
+      "fps": 57.993315529001784,
+      "peak_vram_mb": 926.4638671875
+    },
+    {
+      "dtype": "fp16",
+      "res": "1080p",
+      "model": "esrgan-x4",
+      "ms_per_frame": 5143.098153666263,
+      "fps": 0.1944353325800615,
+      "peak_vram_mb": 2332.48193359375,
+      "output": "7680x4320"
+    }
+  ]
+}

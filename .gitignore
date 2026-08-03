@@ -1,0 +1,15 @@
+.env
+weights/
+*.mp4
+!tests/fixtures/*.mp4
+__pycache__/
+*.py[cod]
+.venv/
+bench/.venv/
+bench/weights/
+# bench/*.json is deliberately tracked: it is the raw evidence behind
+# bench/BENCHMARK-RESULTS.md.
+
+# IDE
+.vscode
+*.code-workspace

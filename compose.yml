@@ -1,0 +1,52 @@
+# End-to-end offchain demo: orchestrator + video-remaster app.
+#
+#   docker compose up -d --build
+#   uv run --extra client client.py --input tests/fixtures/clip.mp4 --output out.mp4
+#
+# The orchestrator is defined in ./compose.orchestrator.yml, copied verbatim from
+# the runner-app-examples repo, and pulled in with `extends`. This file only adds
+# the app and the network split, so the orchestrator config stays byte-identical
+# to the upstream examples and any failure here is ours.
+#
+# Offchain means PRICE=0 and no wallet. Going on-chain is compose.onchain.yml
+# plus a non-zero price: no application change.
+
+services:
+  orchestrator:
+    extends:
+      file: ./compose.orchestrator.yml
+      service: orchestrator
+    # `edge` publishes 8935 to the host for clients; `runner` is where the app
+    # reaches the control plane.
+    networks: [edge, runner]
+
+  app:
+    build: .
+    container_name: video_remaster_app
+    # Wait for the orchestrator's healthcheck so registration doesn't race boot.
+    depends_on:
+      orchestrator:
+        condition: service_healthy
+    command:
+      - --host=0.0.0.0
+      - --orchestrator=https://orchestrator:8935
+      - --orchSecret=abcdef
+      - --runner-url=http://app:8989
+      - --price=${PRICE:-0}
+    # Only `runner`, which is internal: the app has no route off the box, so
+    # server-side request forgery is impossible by construction rather than by
+    # filtering. Weights are baked into the image precisely so that nothing
+    # needs fetching at runtime.
+    networks: [runner]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+networks:
+  edge:
+  runner:
+    internal: true
