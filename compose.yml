@@ -21,6 +21,10 @@ services:
     networks: [edge, runner]
 
   app:
+    # Both keys on purpose: `docker compose up` pulls the published image, while
+    # `up --build` builds locally and tags it the same. Operators never build;
+    # developers get a local build with one flag.
+    image: ${APP_IMAGE:-rickstaa/runner-video-remaster:latest}
     build: .
     container_name: video_remaster_app
     # Wait for the orchestrator's healthcheck so registration doesn't race boot.
