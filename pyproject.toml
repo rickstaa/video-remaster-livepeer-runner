@@ -1,0 +1,33 @@
+[project]
+name = "video-remaster-livepeer-runner"
+version = "0.1.0"
+description = "Frame interpolation and upscaling for AI-generated video, on the Livepeer network"
+requires-python = ">=3.12"
+dependencies = [
+    "aiohttp>=3.10",
+    "livepeer-gateway",
+    "numpy>=2.0",
+    "spandrel>=0.4.2",
+    "torch>=2.5",
+]
+
+[project.optional-dependencies]
+# The client needs only the SDK, not torch. Kept separate so callers do not
+# pull a CUDA stack to send one clip.
+client = [
+    "livepeer-gateway",
+]
+
+[tool.uv.sources]
+# PR #53 (rs/live-runner-payments) keeps metered sessions funded. Without it the
+# client makes one upfront payment and the orchestrator releases the session
+# mid-job with "insufficient balance", which this app needs because it registers
+# metered per-second pricing. Move to ja/live-runner once #53 merges.
+livepeer-gateway = { git = "https://github.com/livepeer/livepeer-python-gateway", branch = "rs/live-runner-payments" }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["video_remaster", "model"]
